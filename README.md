@@ -227,8 +227,6 @@ the `fuzz-failures` artifact of that run. The file name starts with `decoder-` o
   Their reserved command-line options are rejected with an explicit error.
 - IPv6 and ARP are identified but their headers are not decoded.
 - At most two VLAN tags are decoded. The summary does not separate flows by VLAN.
-- In a live capture, the kernel usually removes the VLAN tag before PacketLens reads the packet.
-  The VLAN ID is then not shown, and a file saved with `--write` does not contain the tag.
 - Checksum validation and IP fragment reassembly are not supported.
 - PCAPNG is not supported; captured PCAP frames are limited to 65,536 bytes.
 - Only Ethernet and loopback interfaces are supported; interfaces without Ethernet headers (such as TUN devices) are rejected.
