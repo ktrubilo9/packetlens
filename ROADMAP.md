@@ -62,7 +62,7 @@ Steps 1–7 lead to 1.0 and should be done in order. Steps 8–10 can be done in
 
 **Goal:** read the headers that appear below GTP-U in real networks.
 
-- [ ] Decode one or two VLAN tags.
+- [x] Decode one or two VLAN tags (#72).
 - [ ] Decode the fixed IPv6 header, and TCP/UDP directly after it.
 - [ ] Report IPv6 extension headers as unsupported.
 
