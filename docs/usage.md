@@ -124,10 +124,10 @@ An existing file is replaced, but not if it is the file given to `--read`: that 
 
 ## Limitations
 
-- BPF filters and JSON output remain planned features with reserved options.
-- `--quiet`, `--verbose` and `--output` are no longer reserved and are treated as unknown options.
+- BPF filters and JSON output are not implemented. The options `--filter` and `--json` are
+  rejected with an explicit error.
 - Users can redirect text output using `> file`.
-- IPv6 and ARP are identified but their headers are not decoded.
+- IPv6 and ARP are identified but their headers are not$ decoded.
 - At most two VLAN tags are decoded. The summary does not separate flows by VLAN.
 - Checksum validation and IP fragment reassembly are not supported.
 - PCAPNG is not supported; captured PCAP frames are limited to 65,536 bytes.
