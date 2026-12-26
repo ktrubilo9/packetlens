@@ -64,6 +64,7 @@ struct FakeSocket {
     std::size_t control_limit = std::numeric_limits<std::size_t>::max();
     /// Packets dropped since the last call to getsockopt.
     unsigned int drops = 0;
+    int error_code = EACCES;
     std::string interface;
 } fake;
 
@@ -71,7 +72,7 @@ struct SocketFixture {
     SocketFixture() { fake = FakeSocket{}; }
 };
 
-int fail() { errno = EACCES; return -1; }
+int fail() { errno = fake.error_code; return -1; }
 
 // Far from the current time, with seconds that 32 bits and nanoseconds that microseconds
 // cannot hold.
@@ -362,6 +363,66 @@ TEST_CASE_METHOD(SocketFixture, "SocketSource setup errors release resources and
         CHECK(fake.closed.size() == (failure == Failure::socket ? 0u : 1u));
         fake.failure = Failure::none;
         REQUIRE_NOTHROW(source.open());
+    }
+}
+
+TEST_CASE_METHOD(SocketFixture, "SocketSource explains permission and interface errors", "[socket]") {
+    SECTION("missing capture permission") {
+        fake.failure = Failure::socket;
+        fake.error_code = EPERM;
+        SocketSource source("eth0");
+        try {
+            source.open();
+            FAIL("open should throw");
+        } catch (const std::system_error& error) {
+            CHECK(error.code().value() == EPERM);
+            const std::string message = error.what();
+            CHECK(message.find("live capture needs root or CAP_NET_RAW, try sudo") != std::string::npos);
+        }
+    }
+
+    SECTION("unknown interface") {
+        fake.failure = Failure::interface;
+        fake.error_code = ENODEV;
+        SocketSource source("eth9");
+        try {
+            source.open();
+            FAIL("open should throw");
+        } catch (const std::system_error& error) {
+            CHECK(error.code().value() == ENODEV);
+            const std::string message = error.what();
+            CHECK(message.find("eth9: no such interface") != std::string::npos);
+        }
+    }
+
+    SECTION("unexpected socket error keeps syscall details") {
+        fake.failure = Failure::socket;
+        fake.error_code = EMFILE;
+        SocketSource source("eth0");
+        try {
+            source.open();
+            FAIL("open should throw");
+        } catch (const std::system_error& error) {
+            CHECK(error.code().value() == EMFILE);
+            const std::string message = error.what();
+            CHECK(message.find("socket:") != std::string::npos);
+            CHECK(message.find("CAP_NET_RAW") == std::string::npos);
+        }
+    }
+
+    SECTION("unexpected interface error keeps syscall details") {
+        fake.failure = Failure::interface;
+        fake.error_code = EACCES;
+        SocketSource source("eth9");
+        try {
+            source.open();
+            FAIL("open should throw");
+        } catch (const std::system_error& error) {
+            CHECK(error.code().value() == EACCES);
+            const std::string message = error.what();
+            CHECK(message.find("if_nametoindex:") != std::string::npos);
+            CHECK(message.find("no such interface") == std::string::npos);
+        }
     }
 }
 
