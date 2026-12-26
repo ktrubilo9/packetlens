@@ -46,6 +46,15 @@ TEST_CASE("Summary of no packets shows only the totals", "[summary]") {
           "Captured bytes                 0\n");
 }
 
+TEST_CASE("Summary shows known dropped packets after the totals", "[summary][drops]") {
+    const Totals totals;
+    CHECK(format_summary(totals.statistics, totals.flows, 39778) ==
+          "Packets                        0\n"
+          "Original bytes                 0\n"
+          "Captured bytes                 0\n"
+          "Dropped packets            39778\n");
+}
+
 TEST_CASE("Summary shows totals, protocols, decode results and flows", "[summary]") {
     Totals totals;
     totals.add(frame(60, 60), udp(40000));

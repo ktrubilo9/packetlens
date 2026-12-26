@@ -7,6 +7,8 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
@@ -36,11 +38,13 @@ public:
     std::size_t reads = 0;
     std::size_t opens = 0;
     std::size_t closes = 0;
+    std::optional<std::uint64_t> dropped;
 
     explicit FakeSource(std::vector<RawFrame> input) : frames(std::move(input)) {}
 
     void open() override { ++opens; }
     void close() override { ++closes; }
+    std::optional<std::uint64_t> take_dropped_packets() override { return dropped; }
     bool receive(RawFrame& frame) override {
         ++reads;
         if (reads == throw_on_read) { throw std::runtime_error("read failed"); }
@@ -145,6 +149,39 @@ TEST_CASE("process leaves opening and closing to the caller", "[process]") {
     CHECK(source.closes == 0);
 }
 
+TEST_CASE("process warns about dropped packets apart from the packet lines", "[process][drops]") {
+    FakeSource source({ethernet(20), ethernet(21)});
+    std::ostringstream out;
+    std::ostringstream messages;
+    SECTION("some") {
+        source.dropped = 39778;
+        process(source, out, 0, {}, nullptr, &messages);
+        CHECK(messages.str() == "warning: packets dropped by the kernel: 39778\n");
+    }
+    SECTION("none") {
+        source.dropped = 0;
+        process(source, out, 0, {}, nullptr, &messages);
+        CHECK(messages.str().empty());
+    }
+    SECTION("not known") {
+        process(source, out, 0, {}, nullptr, &messages);
+        CHECK(messages.str().empty());
+    }
+    CHECK(out.str() == line(20) + line(21));
+}
+
+TEST_CASE("process warns about dropped packets before passing on an error", "[process][drops]") {
+    FakeSource source({ethernet(20), ethernet(21)});
+    source.throw_on_read = 2;
+    source.dropped = 5;
+    std::ostringstream out;
+    std::ostringstream messages;
+    CHECK_THROWS_MATCHES(process(source, out, 0, {}, nullptr, &messages), std::runtime_error,
+                         Message("read failed"));
+    CHECK(out.str() == line(20));
+    CHECK(messages.str() == "warning: packets dropped by the kernel: 5\n");
+}
+
 TEST_CASE("process stops at the first failed write", "[process]") {
     FakeSource source({ethernet(20), ethernet(21)});
     FailingWrite buffer;
@@ -198,6 +235,31 @@ TEST_CASE("summarize writes the summary before passing on a source error", "[pro
     std::ostringstream out;
     CHECK_THROWS_AS(summarize(source, out, 0), std::runtime_error);
     CHECK(starts_with_totals(out.str(), "1", "20"));
+}
+
+TEST_CASE("summarize shows the number of dropped packets if it is known", "[process][summary][drops]") {
+    FakeSource source({ethernet(20), ethernet(21)});
+    std::ostringstream out;
+    SECTION("some") {
+        source.dropped = 39778;
+        summarize(source, out, 0);
+        CHECK(out.str().find("\nDropped packets            39778\n") != std::string::npos);
+    }
+    SECTION("none") {
+        source.dropped = 0;
+        summarize(source, out, 0);
+        CHECK(out.str().find("\nDropped packets                0\n") != std::string::npos);
+    }
+    SECTION("not known") {
+        summarize(source, out, 0);
+        CHECK(out.str().find("Dropped") == std::string::npos);
+    }
+    SECTION("after a source error") {
+        source.throw_on_read = 2;
+        source.dropped = 5;
+        CHECK_THROWS_AS(summarize(source, out, 0), std::runtime_error);
+        CHECK(out.str().find("\nDropped packets                5\n") != std::string::npos);
+    }
 }
 
 TEST_CASE("summarize reports output errors", "[process][summary]") {

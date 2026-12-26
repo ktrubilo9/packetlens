@@ -32,6 +32,8 @@ A value of 0 means unlimited packets.
 Show totals and the 10 largest TCP and UDP flows instead of packets.
 A flow is one direction of a connection.
 A live capture shows them when it ends, for example after Ctrl+C.
+It also shows the number of packets dropped by the kernel, which are not part
+of the other numbers.
 This option cannot be used together with \-\-ethernet.
 .TP
 .BR \-h ", " \-\-help
@@ -94,6 +96,10 @@ The packet has an impossible header field or length.
 .TP
 .B [later fragment]
 An IP fragment without the TCP or UDP header.
+.PP
+If packets arrive faster than they are read, the kernel drops some.
+A live capture without \-\-summary then prints a warning with their number
+to standard error when it ends.
 .SH REQUIREMENTS
 Live packet capture uses Linux raw packet sockets and requires
 the CAP_NET_RAW capability.

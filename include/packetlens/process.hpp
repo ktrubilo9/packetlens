@@ -18,17 +18,21 @@ namespace packetlens {
      * @param limit Stop after this many frames; 0 means no limit
      * @param options Output switches passed to the text formatter
      * @param writer Saves each frame before its line is written; nullptr saves nothing
+     * @param messages Gets a warning if the source lost packets, also after an error; nullptr
+     *                 writes none
      * @throws std::runtime_error if writing or flushing the output fails
      * @return Number of processed frames, including those that could not be decoded
      */
     std::size_t process(PacketSource& source, std::ostream& out, std::size_t limit,
-                        const FormatOptions& options = {}, PcapWriter* writer = nullptr);
+                        const FormatOptions& options = {}, PcapWriter* writer = nullptr,
+                        std::ostream* messages = nullptr);
 
     /**
      * @brief Reads frames from a source and writes one summary at the end.
      *
      * If the source or the writer throws, the summary of the frames before the
-     * error is written before the exception is passed on.
+     * error is written before the exception is passed on. The summary shows the number of
+     * dropped packets if the source knows it.
      *
      * @param limit Stop after this many frames; 0 means no limit
      * @param writer Saves each frame before it is counted; nullptr saves nothing

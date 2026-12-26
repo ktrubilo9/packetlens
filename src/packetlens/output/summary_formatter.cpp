@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -56,11 +57,15 @@ namespace packetlens {
         }
     }
 
-    std::string format_summary(const Statistics& statistics, const FlowTable& flows) {
+    std::string format_summary(const Statistics& statistics, const FlowTable& flows,
+                               std::optional<std::uint64_t> dropped_packets) {
         std::string text;
         append_counter(text, "Packets", statistics.packets());
         append_counter(text, "Original bytes", statistics.original_bytes());
         append_counter(text, "Captured bytes", statistics.captured_bytes());
+        if (dropped_packets) {
+            append_counter(text, "Dropped packets", *dropped_packets);
+        }
 
         if (statistics.packets() == 0) {
             return text;
