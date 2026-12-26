@@ -10,8 +10,7 @@ $ packetlens --read vlan.pcap
 22:13:20.200000 VLAN 5 IP 192.0.2.1.49153 > 198.51.100.2.443: TCP, flags [S], seq 1000, ack 0
 ```
 
-It is a hobby project, now at version 0.3.0. It will not replace Wireshark, and it is not meant to.
-The plan is to do a few protocols well, mostly the ones used in mobile networks.
+The current version is 0.3.0.
 
 ## Try it
 
@@ -37,7 +36,7 @@ Press Ctrl+C to stop. Add `--summary` to get totals and the largest flows instea
 - Capture live traffic, or read and write PCAP files.
 - Decode Ethernet, VLAN tags, IPv4, TCP, UDP and ICMP.
 - Show the largest flows, and tell you if the kernel dropped packets.
-- Say honestly when a packet is cut off or broken.
+- Mark packets that are cut off or broken.
 
 IPv6, ARP details, filters and JSON are not there yet. See the
 [full list of limitations](docs/usage.md#limitations).
