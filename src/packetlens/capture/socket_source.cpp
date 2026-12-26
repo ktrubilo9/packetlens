@@ -277,6 +277,16 @@ bool SocketSource::receive(RawFrame& frame) {
     return true;
 }
 
+std::optional<std::uint64_t> SocketSource::take_dropped_packets() {
+    tpacket_stats statistics{};
+    socklen_t size = sizeof(statistics);
+    // This is not an error of the capture: its packets are still correct.
+    if (getsockopt(fd_, SOL_PACKET, PACKET_STATISTICS, &statistics, &size) < 0) {
+        return std::nullopt;
+    }
+    return statistics.tp_drops;
+}
+
 void SocketSource::close() noexcept {
     if (fd_ != -1) {
         ::close(fd_);

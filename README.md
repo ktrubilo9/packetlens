@@ -147,6 +147,16 @@ A flow is one direction of a TCP or UDP connection, so a connection with replies
 Original bytes include those that a shortened capture did not store. A live capture prints
 its summary after `--count` packets or when you press Ctrl+C.
 
+If packets arrive faster than PacketLens reads them, the kernel drops some. The summary of a live
+capture shows their number as `Dropped packets`, also when it is 0. They are not part of the other
+numbers. Without `--summary`, a warning is printed to standard error if packets were dropped:
+
+```text
+warning: packets dropped by the kernel: 39778
+```
+
+A capture file does not contain this number, so it is not shown with `--read`.
+
 Save the packets to a PCAP file while they are shown:
 
 ```sh

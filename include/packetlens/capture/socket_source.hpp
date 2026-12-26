@@ -4,6 +4,8 @@
 #include <packetlens/capture/raw_frame.hpp>
 #include <packetlens/capture/packet_source.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -63,6 +65,14 @@ namespace packetlens {
          * @throws std::system_error if receive operation fails
          */
         bool receive(RawFrame& frame) override;
+
+        /**
+         * @brief Returns how many packets the kernel dropped because the socket queue was full
+         *
+         * The kernel resets its counter, so each packet is reported once.
+         * @return Nothing if the kernel does not provide the number or the source is not open
+         */
+        std::optional<std::uint64_t> take_dropped_packets() override;
         void close() noexcept override;
 
         ~SocketSource() override;

@@ -29,7 +29,7 @@ static_assert(std::is_nothrow_move_constructible_v<SocketSource>);
 static_assert(std::is_nothrow_move_assignable_v<SocketSource>);
 
 namespace {
-enum class Failure { none, socket, interface, timestamps, auxdata, bind, getsockname, membership, poll, receive };
+enum class Failure { none, socket, interface, timestamps, auxdata, bind, getsockname, membership, poll, receive, statistics };
 constexpr int kStopFd = 9999;
 struct ControlMessage {
     int level;
@@ -62,6 +62,8 @@ struct FakeSocket {
     std::vector<ControlMessage> control;
     /// Cuts the control messages as if the buffer of the caller ended here.
     std::size_t control_limit = std::numeric_limits<std::size_t>::max();
+    /// Packets dropped since the last call to getsockopt.
+    unsigned int drops = 0;
     std::string interface;
 } fake;
 
@@ -176,6 +178,19 @@ extern "C" int __wrap_setsockopt(int, int level, int name, const void* value, so
         return 0;
     }
     return fake.failure == Failure::membership ? fail() : 0;
+}
+// Like the kernel, reports only packet statistics of an open socket and resets them.
+extern "C" int __wrap_getsockopt(int fd, int level, int name, void* value, socklen_t* size) {
+    if (fd < 0) { errno = EBADF; return -1; }
+    if (fake.failure == Failure::statistics) { return fail(); }
+    if (level != SOL_PACKET || name != PACKET_STATISTICS) { errno = ENOPROTOOPT; return -1; }
+    tpacket_stats statistics{};
+    // The kernel counts dropped packets in tp_packets too.
+    statistics.tp_packets = 1000 + fake.drops;
+    statistics.tp_drops = std::exchange(fake.drops, 0u);
+    *size = std::min<socklen_t>(*size, sizeof(statistics));
+    std::memcpy(value, &statistics, *size);
+    return 0;
 }
 extern "C" ssize_t __wrap_recvmsg(int fd, msghdr* message, int flags) {
     ++fake.receive_calls;
@@ -511,6 +526,29 @@ TEST_CASE_METHOD(SocketFixture, "SocketSource reports the original packet length
         CHECK(frame.data == std::vector<std::uint8_t>(65536, 0xa5));
         CHECK(frame.original_length == 65549);
     }
+}
+
+TEST_CASE_METHOD(SocketFixture, "SocketSource reports each dropped packet once", "[socket][drops]") {
+    SocketSource source("eth0");
+    source.open();
+    CHECK(source.take_dropped_packets() == 0u);
+    fake.drops = 4000000000u;
+    CHECK(source.take_dropped_packets() == 4000000000u);
+    CHECK(source.take_dropped_packets() == 0u);
+}
+
+TEST_CASE_METHOD(SocketFixture, "SocketSource does not guess an unknown number of drops", "[socket][drops]") {
+    SocketSource source("eth0");
+    CHECK_FALSE(source.take_dropped_packets());
+    source.open();
+    fake.drops = 5;
+    fake.failure = Failure::statistics;
+    CHECK_FALSE(source.take_dropped_packets());
+    // The capture can continue.
+    RawFrame frame;
+    CHECK(source.receive(frame));
+    source.close();
+    CHECK_FALSE(source.take_dropped_packets());
 }
 
 TEST_CASE_METHOD(SocketFixture, "SocketSource receive errors preserve the previous frame", "[socket]") {

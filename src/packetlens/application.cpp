@@ -55,7 +55,7 @@ int Application::run(const CliOptions& options) {
         summarize(*source, std::cout, options.packet_count, writer.get());
     } else {
         process(*source, std::cout, options.packet_count, FormatOptions{options.showEthernet},
-                writer.get());
+                writer.get(), &std::cerr);
     }
     source->close();
     if (writer) {

@@ -44,13 +44,29 @@ namespace packetlens {
     }
 
     std::size_t process(PacketSource& source, std::ostream& out, std::size_t limit,
-                        const FormatOptions& options, PcapWriter* writer) {
-        const auto count = for_each_packet(source, limit, writer,
-            [&](const RawFrame& frame, const DecodedPacket& packet) {
-                out << TextFormatter::format(frame, packet, options) << "\n";
-                check_output(out);
-            });
-        flush_output(out);
+                        const FormatOptions& options, PcapWriter* writer, std::ostream* messages) {
+        const auto warn_about_drops = [&] {
+            if (messages == nullptr) {
+                return;
+            }
+            if (const auto dropped = source.take_dropped_packets().value_or(0); dropped != 0) {
+                *messages << "warning: packets dropped by the kernel: " << dropped << "\n";
+            }
+        };
+
+        std::size_t count = 0;
+        try {
+            count = for_each_packet(source, limit, writer,
+                [&](const RawFrame& frame, const DecodedPacket& packet) {
+                    out << TextFormatter::format(frame, packet, options) << "\n";
+                    check_output(out);
+                });
+            flush_output(out);
+        } catch (...) {
+            warn_about_drops();
+            throw;
+        }
+        warn_about_drops();
         return count;
     }
 
@@ -59,7 +75,7 @@ namespace packetlens {
         Statistics statistics;
         FlowTable flows;
         const auto write_summary = [&] {
-            out << format_summary(statistics, flows);
+            out << format_summary(statistics, flows, source.take_dropped_packets());
             flush_output(out);
         };
 

@@ -3,6 +3,8 @@
 
 #include <packetlens/capture/raw_frame.hpp>
 
+#include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +22,9 @@ namespace packetlens {
         /// Returns true for a frame, false at end of input; errors throw.
         /// On EOF or an I/O error, frame is unchanged.
         virtual bool receive(RawFrame& frame) = 0;
+        /// Returns the number of packets lost before receive() since the last call, or nothing
+        /// if it is not known, for example for a file. Call it before close().
+        virtual std::optional<std::uint64_t> take_dropped_packets() { return std::nullopt; }
         virtual void close() = 0;
     };
 }
