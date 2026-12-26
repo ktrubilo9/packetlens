@@ -98,14 +98,6 @@ TEST_CASE("CLI explicitly rejects options planned for a later release", "[cli]")
         {"--interface=lo", "--filter=tcp"},
         "option --filter is not implemented"
     );
-    check_invalid_argument(
-        {"-i", "lo", "-o", "out.txt"},
-        "option --output is not implemented"
-    );
-    check_invalid_argument(
-        {"--interface=lo", "--output=out.txt"},
-        "option --output is not implemented"
-    );
 
     check_invalid_argument(
         {"-i", "lo", "-j"},
@@ -115,21 +107,37 @@ TEST_CASE("CLI explicitly rejects options planned for a later release", "[cli]")
         {"-i", "lo", "--json"},
         "option --json is not implemented"
     );
+}
+
+TEST_CASE("CLI rejects removed options as unknown", "[cli]") {
     check_invalid_argument(
         {"-i", "lo", "-q"},
-        "option --quiet is not implemented"
+        "unknown option: -q"
     );
+
     check_invalid_argument(
         {"-i", "lo", "--quiet"},
-        "option --quiet is not implemented"
+        "unknown option: --quiet"
     );
+
     check_invalid_argument(
         {"-i", "lo", "-v"},
-        "option --verbose is not implemented"
+        "unknown option: -v"
     );
+
     check_invalid_argument(
         {"-i", "lo", "--verbose"},
-        "option --verbose is not implemented"
+        "unknown option: --verbose"
+    );
+
+    check_invalid_argument(
+        {"-i", "lo", "-o", "out.txt"},
+        "unknown option: -o"
+    );
+
+    check_invalid_argument(
+        {"-i", "lo", "--output=out.txt"},
+        "unknown option: --output=out.txt"
     );
 }
 
@@ -174,7 +182,7 @@ TEST_CASE("CLI rejects unknown options and missing option values", "[cli]") {
     CHECK_THROWS_AS(parse({"--unknown"}), std::invalid_argument);
     CHECK_THROWS_AS(parse({"-z"}), std::invalid_argument);
     for (const auto* option : {"-i", "--interface", "-r", "--read", "-w", "--write",
-                               "-f", "--filter", "-o", "--output", "-c", "--count"}) {
+                               "-f", "--filter", "-c", "--count"}) {
         CAPTURE(option);
         CHECK_THROWS_AS(parse({"-i", "lo", option}), std::invalid_argument);
     }

@@ -31,19 +31,16 @@ CliOptions CliParser::parse(int argc, char* argv[]) {
         {"read",      required_argument, nullptr, 'r'},
         {"write",     required_argument, nullptr, 'w'},
         {"filter",    required_argument, nullptr, 'f'},
-        {"output",    required_argument, nullptr, 'o'},
         {"count",     required_argument, nullptr, 'c'},
         {"ethernet",  no_argument,       nullptr, 'e'},
         {"summary",   no_argument,       nullptr, 's'},
         {"json",      no_argument,       nullptr, 'j'},
-        {"quiet",     no_argument,       nullptr, 'q'},
-        {"verbose",   no_argument,       nullptr, 'v'},
         {"help",      no_argument,       nullptr, 'h'},
         {"version",   no_argument,       nullptr, 'V'},
         {nullptr,     0,                 nullptr,  0}
     };
 
-    constexpr const char* shortOptions = ":i:r:w:f:o:c:jqesvhV";
+    constexpr const char* shortOptions = ":i:r:w:f:c:jeshV";
 
     while (true) {
         const int option = getopt_long(
@@ -74,8 +71,6 @@ CliOptions CliParser::parse(int argc, char* argv[]) {
             break;
         case 'f':
             throw_unsupported_option("--filter");
-        case 'o':
-            throw_unsupported_option("--output");
         case 'c': {
             const std::string_view value(optarg);
             std::size_t count = 0;
@@ -96,10 +91,6 @@ CliOptions CliParser::parse(int argc, char* argv[]) {
             break;
         case 'j':
             throw_unsupported_option("--json");
-        case 'q':
-            throw_unsupported_option("--quiet");
-        case 'v':
-            throw_unsupported_option("--verbose");
         case 'h':
             options.showHelp = true;
             break;
