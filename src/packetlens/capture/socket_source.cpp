@@ -111,10 +111,14 @@ void SocketSource::open() {
     fd_ = socket(AF_PACKET, SOCK_RAW, 0);
 
     if(fd_ == -1) {
+        const int error = errno;
+        const char* message = (error == EPERM || error == EACCES)
+            ? "live capture needs root or CAP_NET_RAW, try sudo"
+            : "socket";
         throw std::system_error(
-            errno,
+            error,
             std::system_category(),
-            "socket"
+            message
         );
     }
 
@@ -124,10 +128,13 @@ void SocketSource::open() {
         const int error = errno;
         close();
 
+        const std::string message = (error == ENODEV || error == ENXIO)
+            ? interface_ + ": no such interface"
+            : "if_nametoindex";
         throw std::system_error(
             error,
             std::system_category(),
-            "if_nametoindex"
+            message
         );
     }
 
