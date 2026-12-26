@@ -124,8 +124,9 @@ An existing file is replaced, but not if it is the file given to `--read`: that 
 
 ## Limitations
 
-- BPF filters, text output to a file, JSON output, and quiet/verbose modes are not implemented.
-  Their reserved command-line options are rejected with an explicit error.
+- BPF filters and JSON output remain planned features with reserved options.
+- `--quiet`, `--verbose` and `--output` are no longer reserved and are treated as unknown options.
+- Users can redirect text output using `> file`.
 - IPv6 and ARP are identified but their headers are not decoded.
 - At most two VLAN tags are decoded. The summary does not separate flows by VLAN.
 - Checksum validation and IP fragment reassembly are not supported.
