@@ -2,6 +2,7 @@
 #include <packetlens/decode/decoder.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -171,4 +172,66 @@ TEST_CASE("Statistics counts a decoded packet with a broken TCP header as other 
     CHECK(statistics.count(ProtocolGroup::OtherIpv4) == 1);
     CHECK(statistics.count(ProtocolGroup::Tcp) == 0);
     CHECK(statistics.count(DecodeStatus::Malformed) == 1);
+}
+
+TEST_CASE("Statistics tracks duration across earliest and latest timestamps", "[statistics]") {
+    using namespace std::chrono_literals;
+    const auto base = std::chrono::system_clock::time_point{1700000000s};
+    const auto udp = packet(NetworkProtocol::IPv4, TransportProtocol::UDP);
+
+    SECTION("no packets") {
+        const Statistics statistics;
+        CHECK_FALSE(statistics.duration().has_value());
+    }
+
+    SECTION("one packet") {
+        Statistics statistics;
+        auto raw = frame(60);
+        raw.timestamp = base + 5s;
+        statistics.add(raw, udp);
+        REQUIRE(statistics.duration().has_value());
+        CHECK(*statistics.duration() == 0s);
+    }
+
+    SECTION("equal times") {
+        Statistics statistics;
+        auto raw = frame(60);
+        raw.timestamp = base + 5s;
+        statistics.add(raw, udp);
+        statistics.add(raw, udp);
+        REQUIRE(statistics.duration().has_value());
+        CHECK(*statistics.duration() == 0s);
+    }
+
+    SECTION("out-of-order packets") {
+        Statistics statistics;
+        auto first = frame(60);
+        first.timestamp = base + 10s;
+        auto second = frame(60);
+        second.timestamp = base + 2s;
+        auto third = frame(60);
+        third.timestamp = base + 5s;
+        statistics.add(first, udp);
+        statistics.add(second, udp);
+        statistics.add(third, udp);
+        REQUIRE(statistics.duration().has_value());
+        CHECK(*statistics.duration() == 8s);
+    }
+
+    SECTION("combined statistics keep earliest and latest timestamps") {
+        Statistics left;
+        Statistics right;
+        auto t1 = frame(60);
+        t1.timestamp = base + 10s;
+        auto t2 = frame(60);
+        t2.timestamp = base + 1s;
+        auto t3 = frame(60);
+        t3.timestamp = base + 6s;
+        left.add(t1, udp);
+        right.add(t2, udp);
+        right.add(t3, udp);
+        left += right;
+        REQUIRE(left.duration().has_value());
+        CHECK(*left.duration() == 9s);
+    }
 }

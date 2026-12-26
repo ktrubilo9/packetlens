@@ -67,6 +67,9 @@ Show totals and the 10 largest flows instead of packets:
 Packets                        3
 Original bytes               180
 Captured bytes               180
+Duration              0.200000 s
+Packet rate           15.0 pkt/s
+Bit rate            7200.0 bit/s
 
 Protocols
   UDP                          3

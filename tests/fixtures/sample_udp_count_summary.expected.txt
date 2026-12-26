@@ -1,6 +1,9 @@
 Packets                        2
 Original bytes               120
 Captured bytes               120
+Duration              0.100000 s
+Packet rate           20.0 pkt/s
+Bit rate            9600.0 bit/s
 
 Protocols
   UDP                          2

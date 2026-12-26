@@ -1,6 +1,7 @@
 #include <packetlens/output/summary_formatter.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -8,10 +9,12 @@
 using namespace packetlens;
 
 namespace {
-RawFrame frame(std::size_t captured, std::size_t original) {
+RawFrame frame(std::size_t captured, std::size_t original,
+               std::chrono::system_clock::duration offset = {}) {
     RawFrame result;
     result.data.resize(captured);
     result.original_length = original;
+    result.timestamp = std::chrono::system_clock::time_point{offset};
     return result;
 }
 
@@ -79,6 +82,9 @@ TEST_CASE("Summary shows totals, protocols, decode results and flows", "[summary
           "Packets                        4\n"
           "Original bytes              1670\n"
           "Captured bytes               252\n"
+          "Duration              0.000000 s\n"
+          "Packet rate                  n/a\n"
+          "Bit rate                     n/a\n"
           "\n"
           "Protocols\n"
           "  TCP                          1\n"
@@ -104,6 +110,9 @@ TEST_CASE("Summary without flows has no flow table", "[summary]") {
           "Packets                        1\n"
           "Original bytes                60\n"
           "Captured bytes                60\n"
+          "Duration              0.000000 s\n"
+          "Packet rate                  n/a\n"
+          "Bit rate                     n/a\n"
           "\n"
           "Protocols\n"
           "  Other                        1\n"
@@ -123,4 +132,25 @@ TEST_CASE("Summary lists at most ten flows", "[summary]") {
     CHECK(text.find("192.0.2.1.2 >") != std::string::npos);
     // The smallest flow is left out.
     CHECK(text.find("192.0.2.1.1 >") == std::string::npos);
+}
+
+TEST_CASE("Summary shows duration and rates for in-order and out-of-order packets", "[summary]") {
+    using namespace std::chrono_literals;
+    Totals totals;
+    totals.add(frame(96, 150, 2s), DecodedPacket{});
+    totals.add(frame(50, 50, 0s), DecodedPacket{});
+
+    CHECK(totals.text() ==
+          "Packets                        2\n"
+          "Original bytes               200\n"
+          "Captured bytes               146\n"
+          "Duration              2.000000 s\n"
+          "Packet rate            1.0 pkt/s\n"
+          "Bit rate             800.0 bit/s\n"
+          "\n"
+          "Protocols\n"
+          "  Other                        2\n"
+          "\n"
+          "Decode results\n"
+          "  Complete                     2\n");
 }

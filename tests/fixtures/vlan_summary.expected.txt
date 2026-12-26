@@ -1,6 +1,9 @@
 Packets                        3
 Original bytes               188
 Captured bytes               188
+Duration              0.200000 s
+Packet rate           15.0 pkt/s
+Bit rate            7520.0 bit/s
 
 Protocols
   TCP                          1
