@@ -124,3 +124,29 @@ TEST_CASE("Summary lists at most ten flows", "[summary]") {
     // The smallest flow is left out.
     CHECK(text.find("192.0.2.1.1 >") == std::string::npos);
 }
+
+TEST_CASE("Summary notes omitted flows while keeping totals exact", "[summary]") {
+    Statistics full_stats;
+    FlowTable full_flows;
+    Statistics limited_stats;
+    FlowTable limited_flows{2};
+
+    for (std::uint16_t port = 1; port <= 4; ++port) {
+        const auto raw = frame(60u + port, 60u + port);
+        const auto pkt = udp(port);
+        full_stats.add(raw, pkt);
+        full_flows.add(raw, pkt);
+        limited_stats.add(raw, pkt);
+        limited_flows.add(raw, pkt);
+    }
+
+    const auto full_text = format_summary(full_stats, full_flows);
+    const auto limited_text = format_summary(limited_stats, limited_flows);
+
+    CHECK(full_text.find("some flows omitted") == std::string::npos);
+    CHECK(limited_text.find("Top flows by original bytes (2 of 2, some flows omitted)\n")
+          != std::string::npos);
+    CHECK(limited_text.find("Packets                        4\n") != std::string::npos);
+    CHECK(limited_text.find("Original bytes               250\n") != std::string::npos);
+    CHECK(limited_text.find("Captured bytes               250\n") != std::string::npos);
+}
