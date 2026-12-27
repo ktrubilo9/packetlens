@@ -43,6 +43,14 @@ namespace packetlens {
 
         ++protocols_[static_cast<std::size_t>(protocol_group(packet))];
         ++statuses_[static_cast<std::size_t>(packet.status)];
+
+        if (!first_timestamp_) {
+            first_timestamp_ = frame.timestamp;
+            last_timestamp_ = frame.timestamp;
+        } else {
+            first_timestamp_ = std::min(*first_timestamp_, frame.timestamp);
+            last_timestamp_ = std::max(*last_timestamp_, frame.timestamp);
+        }
     }
 
     Statistics& Statistics::operator+=(const Statistics& other) {
@@ -55,6 +63,15 @@ namespace packetlens {
         }
         for (std::size_t i = 0; i < statuses_.size(); ++i) {
             statuses_[i] += other.statuses_[i];
+        }
+        if (other.first_timestamp_) {
+            if (!first_timestamp_) {
+                first_timestamp_ = other.first_timestamp_;
+                last_timestamp_ = other.last_timestamp_;
+            } else {
+                first_timestamp_ = std::min(*first_timestamp_, *other.first_timestamp_);
+                last_timestamp_ = std::max(*last_timestamp_, *other.last_timestamp_);
+            }
         }
         return *this;
     }
@@ -77,5 +94,12 @@ namespace packetlens {
 
     std::uint64_t Statistics::count(DecodeStatus status) const {
         return statuses_[static_cast<std::size_t>(status)];
+    }
+
+    std::optional<std::chrono::system_clock::duration> Statistics::duration() const {
+        if (!first_timestamp_ || !last_timestamp_) {
+            return std::nullopt;
+        }
+        return *last_timestamp_ - *first_timestamp_;
     }
 }

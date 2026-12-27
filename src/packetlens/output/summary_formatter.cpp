@@ -4,6 +4,7 @@
 #include <fmt/ranges.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -35,6 +36,29 @@ namespace packetlens {
 
         void append_counter(std::string& text, std::string_view name, std::uint64_t value) {
             fmt::format_to(std::back_inserter(text), "{:<16}{:>16}\n", name, value);
+        }
+
+        void append_text(std::string& text, std::string_view name, std::string_view value) {
+            fmt::format_to(std::back_inserter(text), "{:<16}{:>16}\n", name, value);
+        }
+
+        void append_duration_and_rates(std::string& text, const Statistics& statistics) {
+            const auto duration = statistics.duration();
+            if (!duration) {
+                return;
+            }
+            const double seconds = std::chrono::duration<double>(*duration).count();
+            append_text(text, "Duration", fmt::format("{:.6f} s", seconds));
+            if (seconds > 0.0) {
+                const double packets_per_sec = static_cast<double>(statistics.packets()) / seconds;
+                const double bits_per_sec =
+                    static_cast<double>(statistics.original_bytes()) * 8.0 / seconds;
+                append_text(text, "Packet rate", fmt::format("{:.1f} pkt/s", packets_per_sec));
+                append_text(text, "Bit rate", fmt::format("{:.1f} bit/s", bits_per_sec));
+            } else {
+                append_text(text, "Packet rate", "n/a");
+                append_text(text, "Bit rate", "n/a");
+            }
         }
 
         // Works for protocols and decode results: Statistics::count accepts both.
@@ -70,6 +94,8 @@ namespace packetlens {
         if (statistics.packets() == 0) {
             return text;
         }
+
+        append_duration_and_rates(text, statistics);
 
         append_section(text, "Protocols", kProtocolNames, statistics);
         append_section(text, "Decode results", kStatusNames, statistics);
