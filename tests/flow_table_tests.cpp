@@ -116,3 +116,37 @@ TEST_CASE("FlowTable returns the largest flows first", "[flows]") {
     CHECK(flows.top(0).empty());
     CHECK(flows.size() == 4);
 }
+
+TEST_CASE("FlowTable limits stored flows while updating existing flows", "[flows]") {
+    FlowTable flows{2};
+    CHECK_FALSE(flows.truncated());
+
+    flows.add(frame(100), udp(1, 443));
+    flows.add(frame(200), udp(2, 443));
+    CHECK(flows.size() == 2);
+    CHECK_FALSE(flows.truncated());
+
+    // A third distinct flow is omitted when the table is full.
+    flows.add(frame(300), udp(3, 443));
+    CHECK(flows.size() == 2);
+    CHECK(flows.truncated());
+
+    // Existing flows still update normally.
+    flows.add(frame(50), udp(1, 443));
+    CHECK(flows.size() == 2);
+    const auto top = flows.top(10);
+    REQUIRE(top.size() == 2);
+    CHECK(top[0].key.source_port == 2);
+    CHECK(top[0].bytes == 200);
+    CHECK(top[1].key.source_port == 1);
+    CHECK(top[1].bytes == 150);
+    CHECK(top[1].packets == 2);
+}
+
+TEST_CASE("FlowTable with zero limit stores no flows and marks truncated", "[flows]") {
+    FlowTable flows{0};
+    flows.add(frame(60), udp(1, 443));
+    CHECK(flows.size() == 0);
+    CHECK(flows.truncated());
+    CHECK(flows.top(10).empty());
+}

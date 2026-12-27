@@ -37,10 +37,18 @@ namespace packetlens {
             return;
         }
 
-        auto& counters = flows_[*key];
-        ++counters.packets;
+        auto it = flows_.find(*key);
+        if (it == flows_.end()) {
+            if (flows_.size() >= max_flows_) {
+                truncated_ = true;
+                return;
+            }
+            it = flows_.emplace(*key, Counters{}).first;
+        }
+
+        ++it->second.packets;
         // The same rule as in Statistics: an unknown original length means a complete frame.
-        counters.bytes += std::max(frame.original_length, frame.data.size());
+        it->second.bytes += std::max(frame.original_length, frame.data.size());
     }
 
     std::size_t FlowTable::size() const {

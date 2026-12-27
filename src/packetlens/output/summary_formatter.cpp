@@ -74,13 +74,17 @@ namespace packetlens {
         append_section(text, "Protocols", kProtocolNames, statistics);
         append_section(text, "Decode results", kStatusNames, statistics);
 
+        auto out = std::back_inserter(text);
         const auto top = flows.top(kTopFlows);
         if (top.empty()) {
+            if (flows.truncated()) {
+                fmt::format_to(out, "\nTop flows by original bytes (0 of 0, some flows omitted)\n");
+            }
             return text;
         }
 
-        auto out = std::back_inserter(text);
-        fmt::format_to(out, "\nTop flows by original bytes ({} of {})\n", top.size(), flows.size());
+        fmt::format_to(out, "\nTop flows by original bytes ({} of {}{})\n",
+            top.size(), flows.size(), flows.truncated() ? ", some flows omitted" : "");
         fmt::format_to(out, "{:>16}{:>16}  {}\n", "Bytes", "Packets", "Flow");
         for (const auto& flow : top) {
             fmt::format_to(out, "{:>16}{:>16}  {}\n", flow.bytes, flow.packets, format_flow(flow.key));
