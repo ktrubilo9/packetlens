@@ -65,6 +65,7 @@ namespace packetlens {
          * @throws std::system_error if receive operation fails
          */
         bool receive(RawFrame& frame) override;
+        bool would_block() const override;
 
         /**
          * @brief Returns how many packets the kernel dropped because the socket queue was full
