@@ -53,7 +53,8 @@ IPv6, ARP details, filters and JSON are not there yet. See the
 ## Want to help?
 
 Pick an [open issue](https://github.com/ktrubilo9/packetlens/issues) and leave a comment before you
-start, so that two people do not write the same code. Questions and draft pull requests are welcome.
+start, so that two people do not write the same code. See [CONTRIBUTING.md](CONTRIBUTING.md) for how
+to build, test, and submit a pull request. Questions and draft pull requests are welcome.
 
 ## License
 
