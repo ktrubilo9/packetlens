@@ -215,7 +215,7 @@ extern "C" ssize_t __wrap_recvmsg(int fd, msghdr* message, int flags) {
 // Like the kernel, ignores negative descriptors and reports each ready one.
 extern "C" int __wrap_poll(pollfd* descriptors, nfds_t count, int timeout) {
     ++fake.poll_calls;
-    CHECK(timeout == -1);
+    CHECK((timeout == -1 || timeout == 0));
     if (fake.failure == Failure::poll) { errno = ENOMEM; return -1; }
     if (fake.poll_interrupts > 0) { --fake.poll_interrupts; errno = EINTR; return -1; }
     const bool stopped = fake.stop_at_poll != 0 && fake.poll_calls >= fake.stop_at_poll;
@@ -227,8 +227,10 @@ extern "C" int __wrap_poll(pollfd* descriptors, nfds_t count, int timeout) {
         descriptor.revents = is_ready ? descriptor.events : short{0};
         ready += is_ready ? 1 : 0;
     }
-    // The real call would wait forever here.
-    REQUIRE(ready > 0);
+    if (timeout != 0) {
+        // The real call would wait forever here.
+        REQUIRE(ready > 0);
+    }
     return ready;
 }
 extern "C" int __real_close(int);
@@ -373,6 +375,18 @@ TEST_CASE_METHOD(SocketFixture, "SocketSource receive requires an open source", 
     source.close();
     CHECK_THROWS_AS(source.receive(frame), std::logic_error);
     CHECK(fake.receive_calls == 0);
+}
+
+TEST_CASE_METHOD(SocketFixture, "SocketSource would_block reflects whether a packet is waiting", "[socket]") {
+    SocketSource source("eth0");
+    CHECK_FALSE(source.would_block());
+
+    source.open();
+    fake.packet_ready = false;
+    CHECK(source.would_block());
+
+    fake.packet_ready = true;
+    CHECK_FALSE(source.would_block());
 }
 
 TEST_CASE_METHOD(SocketFixture, "SocketSource receive retries EINTR and replaces frame contents", "[socket]") {

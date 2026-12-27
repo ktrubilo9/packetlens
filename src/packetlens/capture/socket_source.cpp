@@ -277,6 +277,20 @@ bool SocketSource::receive(RawFrame& frame) {
     return true;
 }
 
+bool SocketSource::would_block() const {
+    if (fd_ == -1) {
+        return false;
+    }
+    pollfd descriptor{fd_, POLLIN, 0};
+    int ready = 0;
+    while ((ready = ::poll(&descriptor, 1, 0)) < 0) {
+        if (errno != EINTR) {
+            return false;
+        }
+    }
+    return ready == 0;
+}
+
 std::optional<std::uint64_t> SocketSource::take_dropped_packets() {
     tpacket_stats statistics{};
     socklen_t size = sizeof(statistics);

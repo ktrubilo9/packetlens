@@ -39,11 +39,13 @@ public:
     std::size_t opens = 0;
     std::size_t closes = 0;
     std::optional<std::uint64_t> dropped;
+    bool block_on_read = false;
 
     explicit FakeSource(std::vector<RawFrame> input) : frames(std::move(input)) {}
 
     void open() override { ++opens; }
     void close() override { ++closes; }
+    bool would_block() const override { return block_on_read; }
     std::optional<std::uint64_t> take_dropped_packets() override { return dropped; }
     bool receive(RawFrame& frame) override {
         ++reads;
@@ -84,6 +86,20 @@ class FailingWrite : public std::streambuf {};
 // Accepts text but fails when flushed, like a full disk behind a buffer.
 class FailingFlush : public std::stringbuf {
     int sync() override { return -1; }
+};
+
+// Counts how many times the stream is flushed and records lines seen at each flush.
+class CountingFlush : public std::stringbuf {
+public:
+    std::size_t flushes = 0;
+    std::string flushed_text;
+
+protected:
+    int sync() override {
+        ++flushes;
+        flushed_text = str();
+        return 0;
+    }
 };
 
 std::string line(std::size_t size) {
@@ -211,6 +227,28 @@ TEST_CASE("process reports output that cannot be flushed", "[process]") {
     std::ostream out(&buffer);
     CHECK_THROWS_AS(process(source, out, 0), std::runtime_error);
     CHECK(source.reads == 2);
+}
+
+TEST_CASE("process flushes each line only when the source would block", "[process]") {
+    SECTION("non-blocking source flushes once at the end") {
+        FakeSource source({ethernet(20), ethernet(21), ethernet(22)});
+        CountingFlush buffer;
+        std::ostream out(&buffer);
+        CHECK(process(source, out, 0) == 3);
+        CHECK(buffer.flushes == 1);
+    }
+
+    SECTION("blocking source flushes before waiting for the next packet") {
+        // Throws on the second read to verify the first line was already flushed before blocking.
+        FakeSource source({ethernet(20), ethernet(21)});
+        source.block_on_read = true;
+        source.throw_on_read = 2;
+        CountingFlush buffer;
+        std::ostream out(&buffer);
+        CHECK_THROWS_AS(process(source, out, 0), std::runtime_error);
+        CHECK(buffer.flushes == 1);
+        CHECK(buffer.flushed_text == line(20));
+    }
 }
 
 TEST_CASE("summarize writes one summary instead of packets", "[process][summary]") {

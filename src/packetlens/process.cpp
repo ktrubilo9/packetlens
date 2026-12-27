@@ -59,6 +59,9 @@ namespace packetlens {
             count = for_each_packet(source, limit, writer,
                 [&](const RawFrame& frame, const DecodedPacket& packet) {
                     out << TextFormatter::format(frame, packet, options) << "\n";
+                    if (source.would_block()) {
+                        out.flush();
+                    }
                     check_output(out);
                 });
             flush_output(out);

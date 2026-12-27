@@ -22,6 +22,8 @@ namespace packetlens {
         /// Returns true for a frame, false at end of input; errors throw.
         /// On EOF or an I/O error, frame is unchanged.
         virtual bool receive(RawFrame& frame) = 0;
+        /// Returns true when the next receive() would block waiting for a packet.
+        virtual bool would_block() const { return false; }
         /// Returns the number of packets lost before receive() since the last call, or nothing
         /// if it is not known, for example for a file. Call it before close().
         virtual std::optional<std::uint64_t> take_dropped_packets() { return std::nullopt; }
